@@ -1,0 +1,1199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>패스오더 — 장바구니 유지 프로토타입 v1.1</title>
+<style>
+  :root {
+    --primary: #ff6b00;
+    --primary-dark: #e85d00;
+    --text: #1a1a1a;
+    --text-sub: #6b6b6b;
+    --line: #ececec;
+    --bg: #f6f6f8;
+    --card: #ffffff;
+    --warn: #ef6820;
+    --closed: #9a9a9a;
+    --success: #2e7d32;
+    --info: #2962ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "맑은 고딕", sans-serif;
+    background: #d9d9df;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  .phone {
+    width: 390px;
+    height: 800px;
+    background: var(--bg);
+    border-radius: 44px;
+    border: 10px solid #1a1a1a;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.25);
+  }
+  .status-bar {
+    height: 44px;
+    background: var(--card);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    font-size: 14px; font-weight: 600;
+  }
+
+  .topbar {
+    height: 52px;
+    background: var(--card);
+    display: flex; align-items: center;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    gap: 12px;
+  }
+  .topbar .back {
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 22px; color: #333;
+  }
+  .topbar .title { font-size: 17px; font-weight: 700; flex: 1; }
+
+  .screens {
+    height: calc(100% - 44px);
+    overflow: hidden;
+    position: relative;
+  }
+  .screen {
+    position: absolute; inset: 0;
+    background: var(--bg);
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+  }
+  .screen.active { display: flex; }
+  .scroll-area { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+
+  .home-header {
+    padding: 20px 16px 12px;
+    background: var(--card);
+  }
+  .home-header h1 { font-size: 22px; font-weight: 800; }
+  .home-header p { color: var(--text-sub); font-size: 13px; margin-top: 4px; }
+  .store-list { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .store-card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+  }
+  .store-thumb {
+    width: 64px; height: 64px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #ffd9b0, #ffa84a);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  .store-card.closed .store-thumb { filter: grayscale(0.6) brightness(0.95); }
+  .store-card.permanent .store-thumb { filter: grayscale(1) opacity(0.4); }
+  .store-info { flex: 1; min-width: 0; }
+  .store-name { font-size: 16px; font-weight: 700; }
+  .store-meta { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+  .store-status {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 6px;
+  }
+  .store-status.open { background: #e6f4ea; color: var(--success); }
+  .store-status.closed { background: #fff4e5; color: var(--warn); }
+  .store-status.permanent { background: #f0f0f0; color: var(--closed); }
+
+  .store-cover {
+    height: 120px;
+    background: linear-gradient(135deg, var(--primary), #ffaa66);
+    display: flex; align-items: flex-end;
+    padding: 16px;
+    color: white;
+  }
+  .store-cover.closed { background: linear-gradient(135deg, #c87a2c, #e8b577); }
+  .store-cover.permanent { background: linear-gradient(135deg, #888, #aaa); }
+  .store-cover h2 { font-size: 22px; font-weight: 800; }
+  .store-cover .meta { font-size: 13px; opacity: 0.9; margin-top: 2px; }
+
+  /* 영업 외 안내 배너 (개선) */
+  .info-banner {
+    background: #fff8f3;
+    color: var(--warn);
+    padding: 14px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid #ffe5d2;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .info-banner .headline { font-weight: 700; font-size: 14px; }
+  .info-banner .body { color: #8a4a1a; line-height: 1.5; }
+  .info-banner .countdown {
+    font-weight: 800;
+    color: var(--warn);
+    font-size: 13px;
+    letter-spacing: 0.2px;
+  }
+  .info-banner.permanent { background: #f5f5f5; color: var(--closed); border-bottom-color: #e0e0e0; }
+  .info-banner.permanent .body { color: var(--closed); }
+
+  .menu-list { padding: 8px 0; background: var(--card); }
+  .menu-item {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    cursor: pointer;
+  }
+  .menu-item:last-child { border-bottom: none; }
+  .menu-item:active { background: #fafafa; }
+  .menu-thumb {
+    width: 56px; height: 56px;
+    border-radius: 8px;
+    background: #f0e8df;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+  .menu-info { flex: 1; }
+  .menu-name { font-size: 15px; font-weight: 600; }
+  .menu-desc { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .menu-price { font-size: 14px; font-weight: 700; margin-top: 4px; }
+  .menu-price.changed { color: var(--warn); }
+  .menu-price.changed::after {
+    content: "변경";
+    font-size: 10px;
+    background: var(--warn);
+    color: white;
+    border-radius: 3px;
+    padding: 1px 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .menu-add-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: white;
+    border: none;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .menu-add-btn:disabled { background: #ccc; cursor: not-allowed; }
+  .menu-item.sold-out { opacity: 0.5; }
+  .menu-item.sold-out .menu-name::after {
+    content: " · 품절";
+    color: var(--closed);
+    font-weight: 500;
+    font-size: 12px;
+  }
+
+  /* Cart bar */
+  .cart-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: var(--primary);
+    color: white;
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 700;
+    transition: transform 0.2s;
+    transform: translateY(0);
+  }
+  .cart-bar.hidden { transform: translateY(100%); }
+  .cart-bar.disabled { background: #aaa; cursor: not-allowed; }
+  .cart-bar .count {
+    background: white; color: var(--primary);
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .cart-bar .label { flex: 1; margin-left: 12px; }
+
+  /* Cart screen */
+  .cart-screen-list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .cart-item {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    border: 1px solid var(--line);
+  }
+  .cart-qty {
+    display: flex; align-items: center; gap: 8px;
+    background: #f0f0f0;
+    border-radius: 999px;
+    padding: 4px 8px;
+  }
+  .cart-qty button {
+    width: 24px; height: 24px;
+    border: none; background: white;
+    border-radius: 50%;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer;
+  }
+  .cart-empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-sub);
+  }
+  .cart-empty .ico { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
+  .cart-summary {
+    background: var(--card);
+    margin: 12px;
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+  .cart-summary .row {
+    display: flex; justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+  .cart-summary .row.total {
+    font-size: 16px; font-weight: 800;
+    border-top: 1px solid var(--line);
+    padding-top: 10px; margin-top: 10px;
+  }
+  .pay-btn {
+    margin: 12px;
+    width: calc(100% - 24px);
+    padding: 16px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pay-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* Modals */
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 24px;
+  }
+  .overlay.active { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 320px;
+    text-align: left;
+  }
+  .modal h3 { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+  .modal p { font-size: 14px; color: var(--text-sub); line-height: 1.5; }
+  .modal-icon {
+    font-size: 36px; margin-bottom: 8px; text-align: center;
+  }
+  .modal-actions {
+    display: flex; gap: 8px;
+    margin-top: 20px;
+  }
+  .modal-actions button {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+  }
+  .btn-cancel { background: #f0f0f0; color: #333; }
+  .btn-confirm { background: var(--primary); color: white; }
+
+  /* Push notification (mock) */
+  .push-notification {
+    position: absolute;
+    top: 12px; left: 12px; right: 12px;
+    background: rgba(248,248,250,0.95);
+    backdrop-filter: blur(20px);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    z-index: 200;
+    cursor: pointer;
+    animation: slideDown 0.3s ease-out;
+    border: 1px solid #d8d8dc;
+  }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .push-notification .header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    color: var(--text-sub);
+  }
+  .push-notification .app-icon {
+    width: 18px; height: 18px;
+    border-radius: 4px;
+    background: var(--primary);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800;
+  }
+  .push-notification .ttl { font-weight: 700; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+  .push-notification .body { font-size: 13px; color: #333; }
+
+  /* Toast */
+  .toast-stack {
+    position: absolute;
+    bottom: 90px;
+    left: 16px; right: 16px;
+    display: flex; flex-direction: column;
+    gap: 8px;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .toast {
+    background: rgba(26,26,26,0.92);
+    color: white;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    animation: slideUp 0.25s ease-out;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Debug */
+  .debug {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    width: 290px;
+    background: white;
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+    overflow: hidden;
+    max-height: calc(100vh - 48px);
+    display: flex; flex-direction: column;
+  }
+  .debug-header {
+    padding: 12px 16px;
+    background: #1a1a1a;
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .debug-body { padding: 12px 16px; overflow-y: auto; }
+  .debug-body h4 {
+    font-size: 12px;
+    color: var(--text-sub);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 8px 0 6px;
+  }
+  .debug-body button {
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .debug-body button:hover { background: #ececec; }
+  .debug-body button.primary {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+  .debug-state {
+    background: #f6f6f8;
+    border-radius: 8px;
+    padding: 8px;
+    font-family: ui-monospace, SF Mono, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #333;
+    max-height: 140px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .flow-notes {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    width: 290px;
+    background: white;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+  }
+  .flow-notes h3 { font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+  .flow-notes ol { padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-sub); }
+  .flow-notes ol li { margin-bottom: 4px; }
+  .flow-notes ol li b { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="status-bar">
+    <span>9:41</span>
+    <span>● ● ●</span>
+  </div>
+
+  <!-- Push notification (mock, top of phone) -->
+  <div id="push-mock"></div>
+
+  <div class="screens">
+    <!-- Home -->
+    <div class="screen active" data-screen="home">
+      <div class="topbar">
+        <div class="title">패스오더</div>
+      </div>
+      <div class="scroll-area">
+        <div class="home-header">
+          <h1>주변 매장</h1>
+          <p>지금은 영업 외라도 미리 메뉴를 담아둘 수 있어요</p>
+        </div>
+        <div class="store-list" id="store-list"></div>
+      </div>
+    </div>
+
+    <!-- Store detail -->
+    <div class="screen" data-screen="store">
+      <div class="topbar">
+        <div class="back" onclick="go('home')">‹</div>
+        <div class="title" id="store-title"></div>
+      </div>
+      <div class="scroll-area" id="store-detail-body"></div>
+      <div class="cart-bar hidden" id="cart-bar" onclick="onCartBarClick()">
+        <div class="count" id="cart-count">0</div>
+        <div class="label">장바구니 보기</div>
+        <div id="cart-bar-price">0원</div>
+      </div>
+    </div>
+
+    <!-- Cart -->
+    <div class="screen" data-screen="cart">
+      <div class="topbar">
+        <div class="back" id="cart-back">‹</div>
+        <div class="title">장바구니</div>
+      </div>
+      <div class="scroll-area" id="cart-body"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <!-- Conflict modal -->
+  <div class="overlay" id="modal-conflict">
+    <div class="modal">
+      <h3>장바구니를 새로 시작할까요?</h3>
+      <p id="modal-conflict-body">[매장A]의 장바구니를 비우고 [매장B]의 메뉴를 담을 수 있어요.</p>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('modal-conflict')">취소</button>
+        <button class="btn-confirm" id="modal-conflict-confirm">비우고 담기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notify consent modal (신규) -->
+  <div class="overlay" id="modal-notify">
+    <div class="modal">
+      <div class="modal-icon">🔔</div>
+      <h3>오픈하면 알려드릴까요?</h3>
+      <p id="modal-notify-body">매장이 영업을 시작하면 알림을 보내드려요. 미리 담은 메뉴를 빠르게 주문하실 수 있어요.</p>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="resolveNotify(false)">다음에</button>
+        <button class="btn-confirm" onclick="resolveNotify(true)">알림 받기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Migration modal -->
+  <div class="overlay" id="modal-migrate">
+    <div class="modal">
+      <h3>어느 장바구니를 사용할까요?</h3>
+      <p>기기에 담긴 장바구니와 계정 장바구니가 달라요.</p>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="resolveMigrate('local')">기기 장바구니</button>
+        <button class="btn-confirm" onclick="resolveMigrate('server')">계정 장바구니</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Debug -->
+<div class="debug">
+  <div class="debug-header">🔧 시뮬레이션 컨트롤</div>
+  <div class="debug-body">
+    <h4>메뉴 변경 시뮬레이션</h4>
+    <button onclick="simulateChange('price')">가격 변경 (매장A 후라이드)</button>
+    <button onclick="simulateChange('soldout')">품절</button>
+    <button onclick="simulateChange('removed')">메뉴 삭제</button>
+    <button onclick="simulateChange('reset')">변경 사항 초기화</button>
+
+    <h4>매장 상태 변경</h4>
+    <button onclick="simulateOpen('C')" class="primary">매장C 영업 시작 (+ 푸시)</button>
+    <button onclick="simulatePermanent('A')">매장A 폐업 시뮬레이션</button>
+    <button onclick="resetStores()">매장 상태 초기화</button>
+
+    <h4>만료</h4>
+    <button onclick="simulateExpire()">24시간 경과</button>
+
+    <h4>상태</h4>
+    <div class="debug-state" id="debug-state">(empty)</div>
+    <button onclick="resetAll()">전체 초기화</button>
+  </div>
+</div>
+
+<div class="flow-notes">
+  <h3>🧪 v1.1 테스트 시나리오</h3>
+  <ol>
+    <li><b>영업 외 담기</b>: 매장C(영업 종료) 진입 → 카운트다운/배너 확인 → 메뉴 담기 → 알림 동의 모달</li>
+    <li>매장C 결제 시도 → "오픈 후 결제 가능" 확인</li>
+    <li><b>영업 시작 시뮬레이션</b> 버튼 → 푸시 노티 → 탭하면 매장 상세 → 결제 가능</li>
+    <li>매장A 담기 → 홈 이탈 → 매장A 재진입 (장바구니 유지)</li>
+    <li>매장A → 매장B 메뉴 담기 시도 → 충돌 모달</li>
+    <li>매장A 가격 변경 시뮬레이션 → 재진입 → 토스트</li>
+    <li><b>매장A 폐업 시뮬레이션</b> → 재진입 → 자동 비움</li>
+  </ol>
+</div>
+
+<script>
+  // ==========================
+  // Stores & menus
+  // ==========================
+  // 동적으로 시간 기준 영업 상태 계산. C는 현재 시각보다 +3h24m 후 오픈으로 셋업.
+  function inFuture(hours, minutes) {
+    return Date.now() + (hours * 60 + minutes) * 60 * 1000;
+  }
+
+  const STORES = {
+    A: {
+      id: 'A',
+      name: '한솥치킨 강남점',
+      meta: '치킨 · 도보 5분 · 평점 4.7',
+      icon: '🍗',
+      open: true,
+      next_open_at: null,
+      permanently_closed: false,
+      menus: [
+        { id: 'a1', name: '후라이드 치킨', desc: '바삭한 기본 후라이드', price: 18000, icon: '🍗' },
+        { id: 'a2', name: '양념 치킨', desc: '매콤달콤 양념', price: 19000, icon: '🌶️' },
+        { id: 'a3', name: '치즈볼 5개', desc: '쫀득한 치즈볼', price: 4500, icon: '🧀' },
+        { id: 'a4', name: '콜라 1.25L', desc: '시원한 음료', price: 3000, icon: '🥤' },
+      ],
+    },
+    B: {
+      id: 'B',
+      name: '버거하우스 역삼점',
+      meta: '버거 · 도보 8분 · 평점 4.5',
+      icon: '🍔',
+      open: true,
+      next_open_at: null,
+      permanently_closed: false,
+      menus: [
+        { id: 'b1', name: '치즈버거 세트', desc: '버거+감자+음료', price: 9500, icon: '🍔' },
+        { id: 'b2', name: '베이컨 버거', desc: '두툼한 베이컨', price: 8500, icon: '🥓' },
+        { id: 'b3', name: '감자튀김(L)', desc: '바삭한 감튀', price: 3500, icon: '🍟' },
+      ],
+    },
+    C: {
+      id: 'C',
+      name: '카페모카 양재점',
+      meta: '카페 · 도보 12분 · 평점 4.8',
+      icon: '☕',
+      open: false,
+      next_open_at: inFuture(3, 24),
+      permanently_closed: false,
+      menus: [
+        { id: 'c1', name: '아메리카노', desc: '에티오피아 원두', price: 4500, icon: '☕' },
+        { id: 'c2', name: '카페라떼', desc: '부드러운 우유', price: 5000, icon: '🥛' },
+        { id: 'c3', name: '바닐라 라떼', desc: '바닐라 시럽', price: 5500, icon: '🍦' },
+      ],
+    },
+  };
+
+  const overrides = {};
+
+  // ==========================
+  // Storage keys
+  // ==========================
+  const CART_KEY = 'passorder.cart.v1';
+  const CONSENT_KEY = 'passorder.notify_consent.v1';  // {storeId: 'agreed'|'declined'}
+  const NOTIFY_REG_KEY = 'passorder.notify_registrations.v1';  // [storeId]
+  const TTL_HOURS = 24;
+
+  function loadCart() {
+    try {
+      const raw = localStorage.getItem(CART_KEY);
+      if (!raw) return null;
+      const cart = JSON.parse(raw);
+      if (cart.expires_at && Date.now() > cart.expires_at) {
+        localStorage.removeItem(CART_KEY);
+        return null;
+      }
+      return cart;
+    } catch (e) { return null; }
+  }
+  function saveCart(cart) {
+    cart.updated_at = Date.now();
+    cart.expires_at = cart.updated_at + TTL_HOURS * 3600 * 1000;
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    renderDebug();
+  }
+  function clearCart() {
+    localStorage.removeItem(CART_KEY);
+    renderDebug();
+  }
+
+  function loadConsents() { return JSON.parse(localStorage.getItem(CONSENT_KEY) || '{}'); }
+  function saveConsent(storeId, value) {
+    const c = loadConsents();
+    c[storeId] = value;
+    localStorage.setItem(CONSENT_KEY, JSON.stringify(c));
+    renderDebug();
+  }
+  function loadRegistrations() { return JSON.parse(localStorage.getItem(NOTIFY_REG_KEY) || '[]'); }
+  function addRegistration(storeId) {
+    const regs = loadRegistrations();
+    if (!regs.includes(storeId)) regs.push(storeId);
+    localStorage.setItem(NOTIFY_REG_KEY, JSON.stringify(regs));
+    renderDebug();
+  }
+  function removeRegistration(storeId) {
+    const regs = loadRegistrations().filter(s => s !== storeId);
+    localStorage.setItem(NOTIFY_REG_KEY, JSON.stringify(regs));
+    renderDebug();
+  }
+
+  // ==========================
+  // Routing
+  // ==========================
+  let currentStoreId = null;
+  let countdownTimer = null;
+
+  function go(screen, payload) {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelector(`[data-screen="${screen}"]`).classList.add('active');
+    if (screen === 'home') renderHome();
+    if (screen === 'store') renderStore(payload || currentStoreId);
+    if (screen === 'cart') renderCart();
+  }
+
+  // ==========================
+  // Home
+  // ==========================
+  function renderHome() {
+    const list = document.getElementById('store-list');
+    list.innerHTML = '';
+    Object.values(STORES).forEach(s => {
+      const card = document.createElement('div');
+      let cls = 'store-card';
+      let statusCls, statusLabel;
+      if (s.permanently_closed) { cls += ' permanent'; statusCls = 'permanent'; statusLabel = '운영 종료'; }
+      else if (!s.open) { cls += ' closed'; statusCls = 'closed'; statusLabel = '영업 종료'; }
+      else { statusCls = 'open'; statusLabel = '영업 중'; }
+      card.className = cls;
+      card.onclick = () => go('store', s.id);
+      card.innerHTML = `
+        <div class="store-thumb">${s.icon}</div>
+        <div class="store-info">
+          <div class="store-name">${s.name}</div>
+          <div class="store-meta">${s.meta}</div>
+          <span class="store-status ${statusCls}">${statusLabel}</span>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // ==========================
+  // Store detail
+  // ==========================
+  function renderStore(storeId) {
+    currentStoreId = storeId;
+    const store = STORES[storeId];
+    document.getElementById('store-title').textContent = store.name;
+
+    // Validation on enter
+    const cart = loadCart();
+    if (cart && cart.store_id === storeId) {
+      const validation = validateCart(cart, storeId);
+      if (validation.changes.length > 0) {
+        applyValidationToCart(cart, validation);
+        if (cart.items.length === 0) clearCart();
+        else saveCart(cart);
+        validation.changes.forEach(c => toast(messageForChange(c)));
+      }
+    }
+    // 폐업 매장: 다른 매장에 장바구니가 있어도 무관, 현재 매장 장바구니만 체크. 이미 위에서 처리.
+
+    const body = document.getElementById('store-detail-body');
+    let coverCls = '';
+    if (store.permanently_closed) coverCls = 'permanent';
+    else if (!store.open) coverCls = 'closed';
+
+    let html = `
+      <div class="store-cover ${coverCls}">
+        <div>
+          <h2>${store.name}</h2>
+          <div class="meta">${store.meta}</div>
+        </div>
+      </div>
+    `;
+
+    // Banner
+    if (store.permanently_closed) {
+      html += `
+        <div class="info-banner permanent">
+          <div class="headline">⛔ 현재 운영하지 않는 매장이에요</div>
+          <div class="body">메뉴를 담을 수 없어요.</div>
+        </div>
+      `;
+    } else if (!store.open) {
+      html += `
+        <div class="info-banner">
+          <div class="headline">⏰ 지금은 영업 시간이 아니에요</div>
+          <div class="body">미리 담아두고 오픈 후 가장 빠르게 주문해보세요.</div>
+          ${store.next_open_at ? `<div class="countdown" id="countdown-text"></div>` : ''}
+        </div>
+      `;
+    }
+
+    html += `<div class="menu-list">`;
+    store.menus.forEach(m => {
+      const ov = overrides[m.id] || {};
+      if (ov.status === 'removed') return;
+      const soldOut = ov.status === 'soldout';
+      const changedPrice = ov.price !== undefined && ov.price !== m.price;
+      const displayPrice = changedPrice ? ov.price : m.price;
+      const disabled = store.permanently_closed || soldOut;
+
+      html += `
+        <div class="menu-item ${soldOut ? 'sold-out' : ''}">
+          <div class="menu-thumb">${m.icon}</div>
+          <div class="menu-info">
+            <div class="menu-name">${m.name}</div>
+            <div class="menu-desc">${m.desc}</div>
+            <div class="menu-price ${changedPrice ? 'changed' : ''}">${formatPrice(displayPrice)}원</div>
+          </div>
+          <button class="menu-add-btn" ${disabled ? 'disabled' : ''} onclick="tryAdd('${storeId}', '${m.id}')">+</button>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    body.innerHTML = html;
+
+    // Countdown ticker
+    if (store.next_open_at && !store.open) {
+      const tick = () => {
+        const el = document.getElementById('countdown-text');
+        if (!el) return;
+        const remain = store.next_open_at - Date.now();
+        if (remain <= 0) {
+          el.textContent = '곧 오픈 예정';
+          return;
+        }
+        const h = Math.floor(remain / 3600000);
+        const m = Math.floor((remain % 3600000) / 60000);
+        el.textContent = `${h}시간 ${m}분 후 오픈 예정`;
+      };
+      tick();
+      countdownTimer = setInterval(tick, 30000);
+    }
+
+    refreshCartBar();
+  }
+
+  function refreshCartBar() {
+    const bar = document.getElementById('cart-bar');
+    const cart = loadCart();
+    const store = STORES[currentStoreId];
+    if (!cart || cart.store_id !== currentStoreId || cart.items.length === 0) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const count = cart.items.reduce((s, i) => s + i.quantity, 0);
+    const total = cart.items.reduce((s, i) => s + i.quantity * i.price_snapshot, 0);
+    document.getElementById('cart-count').textContent = count;
+    document.getElementById('cart-bar-price').textContent = formatPrice(total) + '원';
+    if (store.permanently_closed) {
+      bar.classList.add('disabled');
+      bar.querySelector('.label').textContent = '운영 종료 — 결제 불가';
+    } else if (!store.open) {
+      bar.classList.add('disabled');
+      bar.querySelector('.label').textContent = '오픈 후 결제 가능';
+    } else {
+      bar.classList.remove('disabled');
+      bar.querySelector('.label').textContent = '장바구니 보기';
+    }
+  }
+
+  function onCartBarClick() {
+    const bar = document.getElementById('cart-bar');
+    if (bar.classList.contains('disabled')) {
+      const store = STORES[currentStoreId];
+      if (store.permanently_closed) toast('현재 운영하지 않는 매장이에요');
+      else toast('영업이 시작되면 결제할 수 있어요');
+      return;
+    }
+    go('cart');
+  }
+
+  // ==========================
+  // Cart actions
+  // ==========================
+  function tryAdd(storeId, menuId) {
+    const store = STORES[storeId];
+    if (store.permanently_closed) return;
+
+    const cart = loadCart();
+    // Conflict: different store
+    if (cart && cart.store_id && cart.store_id !== storeId && cart.items.length > 0) {
+      openConflictModal(cart.store_id, storeId, () => {
+        clearCart();
+        addItem(storeId, menuId);
+        maybeAskNotifyConsent(storeId);
+      });
+      return;
+    }
+    addItem(storeId, menuId);
+    maybeAskNotifyConsent(storeId);
+  }
+
+  function addItem(storeId, menuId) {
+    const store = STORES[storeId];
+    const menu = store.menus.find(m => m.id === menuId);
+    const ov = overrides[menuId] || {};
+    if (ov.status === 'soldout' || ov.status === 'removed') return;
+    const price = ov.price !== undefined ? ov.price : menu.price;
+
+    let cart = loadCart();
+    if (!cart || cart.store_id !== storeId) {
+      cart = { store_id: storeId, items: [] };
+    }
+    const existing = cart.items.find(i => i.menu_id === menuId);
+    if (existing) {
+      existing.quantity += 1;
+      existing.price_snapshot = price;
+    } else {
+      cart.items.push({ menu_id: menuId, name: menu.name, quantity: 1, price_snapshot: price });
+    }
+    saveCart(cart);
+    toast(`${menu.name}을(를) 담았어요`);
+    refreshCartBar();
+  }
+
+  function maybeAskNotifyConsent(storeId) {
+    const store = STORES[storeId];
+    if (store.open || store.permanently_closed) return;
+    const consents = loadConsents();
+    if (consents[storeId]) return;  // already responded
+    pendingNotifyStoreId = storeId;
+    const body = `[${store.name}]이(가) 영업을 시작하면 알림을 보내드려요. 미리 담은 메뉴를 빠르게 주문하실 수 있어요.`;
+    document.getElementById('modal-notify-body').textContent = body;
+    document.getElementById('modal-notify').classList.add('active');
+  }
+
+  let pendingNotifyStoreId = null;
+  function resolveNotify(agreed) {
+    if (!pendingNotifyStoreId) { closeModal('modal-notify'); return; }
+    saveConsent(pendingNotifyStoreId, agreed ? 'agreed' : 'declined');
+    if (agreed) {
+      addRegistration(pendingNotifyStoreId);
+      toast('영업 시작 시 알림을 보내드릴게요');
+    }
+    pendingNotifyStoreId = null;
+    closeModal('modal-notify');
+  }
+
+  function changeQty(menuId, delta) {
+    const cart = loadCart();
+    if (!cart) return;
+    const item = cart.items.find(i => i.menu_id === menuId);
+    if (!item) return;
+    item.quantity += delta;
+    if (item.quantity <= 0) cart.items = cart.items.filter(i => i.menu_id !== menuId);
+    if (cart.items.length === 0) clearCart();
+    else saveCart(cart);
+    renderCart();
+  }
+
+  // ==========================
+  // Cart screen
+  // ==========================
+  function renderCart() {
+    const body = document.getElementById('cart-body');
+    document.getElementById('cart-back').onclick = () => go(currentStoreId ? 'store' : 'home');
+    const cart = loadCart();
+    if (!cart || cart.items.length === 0) {
+      body.innerHTML = `<div class="cart-empty"><div class="ico">🛒</div><div>장바구니가 비어있어요</div></div>`;
+      return;
+    }
+    const store = STORES[cart.store_id];
+    const total = cart.items.reduce((s, i) => s + i.quantity * i.price_snapshot, 0);
+    const canPay = store.open && !store.permanently_closed;
+    let payLabel;
+    if (store.permanently_closed) payLabel = '운영 종료 — 결제 불가';
+    else if (!store.open) payLabel = '오픈 후 결제 가능';
+    else payLabel = '결제하기';
+
+    let html = `
+      <div style="background:white;padding:14px 16px;border-bottom:1px solid var(--line);">
+        <div style="font-size:14px;color:var(--text-sub);">매장</div>
+        <div style="font-weight:700;margin-top:2px;">${store.name}</div>
+        ${!store.open && !store.permanently_closed ? '<div style="margin-top:6px;color:var(--warn);font-size:12px;">⏰ 영업이 시작되면 결제할 수 있어요</div>' : ''}
+        ${store.permanently_closed ? '<div style="margin-top:6px;color:var(--closed);font-size:12px;">⛔ 현재 운영하지 않는 매장이에요</div>' : ''}
+      </div>
+      <div class="cart-screen-list">
+    `;
+    cart.items.forEach(i => {
+      html += `
+        <div class="cart-item">
+          <div style="flex:1;">
+            <div class="menu-name">${i.name}</div>
+            <div style="font-size:13px;color:var(--text-sub);margin-top:4px;">${formatPrice(i.price_snapshot)}원</div>
+          </div>
+          <div class="cart-qty">
+            <button onclick="changeQty('${i.menu_id}', -1)">−</button>
+            <span>${i.quantity}</span>
+            <button onclick="changeQty('${i.menu_id}', +1)">+</button>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>
+      <div class="cart-summary">
+        <div class="row"><span>상품 금액</span><span>${formatPrice(total)}원</span></div>
+        <div class="row total"><span>총 결제 금액</span><span>${formatPrice(total)}원</span></div>
+      </div>
+      <button class="pay-btn" ${!canPay ? 'disabled' : ''}>${payLabel}</button>
+    `;
+    body.innerHTML = html;
+  }
+
+  // ==========================
+  // Validation
+  // ==========================
+  function validateCart(cart, storeId) {
+    const store = STORES[storeId];
+    const result = { status: 'ok', changes: [] };
+    if (!store || store.permanently_closed) {
+      // 폐업: 전체 비움
+      cart.items.forEach(i => result.changes.push({ menu_id: i.menu_id, name: i.name, type: 'store_closed_permanent' }));
+      result.status = 'store_closed_permanent';
+      return result;
+    }
+    cart.items.forEach(item => {
+      const menu = store.menus.find(m => m.id === item.menu_id);
+      const ov = overrides[item.menu_id] || {};
+      if (!menu || ov.status === 'removed') {
+        result.changes.push({ menu_id: item.menu_id, name: item.name, type: 'removed' });
+      } else if (ov.status === 'soldout') {
+        result.changes.push({ menu_id: item.menu_id, name: item.name, type: 'sold_out' });
+      } else if (ov.price !== undefined && ov.price !== item.price_snapshot) {
+        result.changes.push({ menu_id: item.menu_id, name: item.name, type: 'price_changed', new_price: ov.price });
+      }
+    });
+    return result;
+  }
+  function applyValidationToCart(cart, validation) {
+    if (validation.status === 'store_closed_permanent') {
+      cart.items = [];
+      return;
+    }
+    validation.changes.forEach(c => {
+      if (c.type === 'sold_out' || c.type === 'removed') {
+        cart.items = cart.items.filter(i => i.menu_id !== c.menu_id);
+      } else if (c.type === 'price_changed') {
+        const it = cart.items.find(i => i.menu_id === c.menu_id);
+        if (it) it.price_snapshot = c.new_price;
+      }
+    });
+  }
+  function messageForChange(c) {
+    if (c.type === 'price_changed') return `${c.name}의 가격이 변경되었어요`;
+    if (c.type === 'sold_out') return `${c.name}이(가) 품절되어 장바구니에서 제거됐어요`;
+    if (c.type === 'removed') return `${c.name}의 판매가 종료되어 장바구니에서 제거됐어요`;
+    if (c.type === 'store_closed_permanent') return '매장 정보가 변경되어 장바구니가 비워졌어요';
+    return '메뉴 정보가 변경되었어요';
+  }
+
+  // ==========================
+  // Modals
+  // ==========================
+  let pendingConfirm = null;
+  function openConflictModal(fromStoreId, toStoreId, onConfirm) {
+    document.getElementById('modal-conflict-body').textContent =
+      `[${STORES[fromStoreId].name}]의 장바구니를 비우고 [${STORES[toStoreId].name}]의 메뉴를 담을 수 있어요.`;
+    pendingConfirm = onConfirm;
+    document.getElementById('modal-conflict').classList.add('active');
+  }
+  document.getElementById('modal-conflict-confirm').onclick = () => {
+    closeModal('modal-conflict');
+    if (pendingConfirm) pendingConfirm();
+    pendingConfirm = null;
+  };
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+  function resolveMigrate(_choice) { closeModal('modal-migrate'); }
+
+  // ==========================
+  // Toast
+  // ==========================
+  function toast(msg) {
+    const stack = document.getElementById('toast-stack');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    stack.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  // ==========================
+  // Push notification (mock)
+  // ==========================
+  function showPush(storeId) {
+    const store = STORES[storeId];
+    const wrap = document.getElementById('push-mock');
+    wrap.innerHTML = `
+      <div class="push-notification" onclick="onPushTap('${storeId}')">
+        <div class="header"><div class="app-icon">P</div><span>패스오더</span><span style="margin-left:auto">지금</span></div>
+        <div class="ttl">${store.name} 영업이 시작됐어요!</div>
+        <div class="body">담아두신 메뉴, 지금 바로 주문해보세요.</div>
+      </div>
+    `;
+    setTimeout(() => {
+      if (wrap.firstElementChild) wrap.firstElementChild.style.opacity = '0.6';
+    }, 4000);
+  }
+  function onPushTap(storeId) {
+    document.getElementById('push-mock').innerHTML = '';
+    removeRegistration(storeId);
+    go('store', storeId);
+  }
+
+  // ==========================
+  // Simulation controls
+  // ==========================
+  function simulateChange(type) {
+    if (type === 'reset') {
+      Object.keys(overrides).forEach(k => delete overrides[k]);
+      toast('변경 사항 초기화');
+      if (currentStoreId && document.querySelector('.screen[data-screen="store"]').classList.contains('active')) renderStore(currentStoreId);
+      return;
+    }
+    const targetId = 'a1';
+    if (type === 'price') overrides[targetId] = { price: 22000 };
+    if (type === 'soldout') overrides[targetId] = { status: 'soldout' };
+    if (type === 'removed') overrides[targetId] = { status: 'removed' };
+    toast(`[${STORES.A.menus.find(m=>m.id===targetId).name}] ${type} 시뮬레이션 적용. 매장A 재진입.`);
+  }
+  function simulateOpen(storeId) {
+    const store = STORES[storeId];
+    store.open = true;
+    store.next_open_at = null;
+    const regs = loadRegistrations();
+    if (regs.includes(storeId)) {
+      showPush(storeId);
+    } else {
+      toast(`매장 ${storeId} 영업 시작 (알림 등록 사용자 없음)`);
+    }
+    if (currentStoreId === storeId) renderStore(storeId);
+    renderHome();
+    renderDebug();
+  }
+  function simulatePermanent(storeId) {
+    STORES[storeId].permanently_closed = true;
+    STORES[storeId].open = false;
+    toast(`매장 ${storeId} 폐업 시뮬레이션. 재진입 또는 장바구니 진입 시 처리됨.`);
+    if (currentStoreId === storeId) renderStore(storeId);
+    renderHome();
+  }
+  function resetStores() {
+    STORES.A.permanently_closed = false; STORES.A.open = true;
+    STORES.B.permanently_closed = false; STORES.B.open = true;
+    STORES.C.permanently_closed = false; STORES.C.open = false; STORES.C.next_open_at = inFuture(3, 24);
+    toast('매장 상태 초기화');
+    renderHome();
+    if (currentStoreId) renderStore(currentStoreId);
+  }
+  function simulateExpire() {
+    const cart = loadCart();
+    if (!cart) { toast('장바구니가 없습니다'); return; }
+    cart.expires_at = Date.now() - 1000;
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    toast('만료 시점 과거로 조정. 매장 재진입 시 정리됨.');
+    renderDebug();
+  }
+  function resetAll() {
+    clearCart();
+    Object.keys(overrides).forEach(k => delete overrides[k]);
+    localStorage.removeItem(CONSENT_KEY);
+    localStorage.removeItem(NOTIFY_REG_KEY);
+    resetStores();
+    document.getElementById('push-mock').innerHTML = '';
+    toast('전체 초기화');
+    go('home');
+    renderDebug();
+  }
+
+  function renderDebug() {
+    const cart = loadCart();
+    const consents = loadConsents();
+    const regs = loadRegistrations();
+    const state = {
+      cart: cart ? { store: cart.store_id, items: cart.items.map(i=>`${i.name} × ${i.quantity}`) } : null,
+      consents,
+      notify_registrations: regs,
+    };
+    document.getElementById('debug-state').textContent = JSON.stringify(state, null, 2);
+  }
+
+  // Helpers
+  function formatPrice(n) { return n.toLocaleString('ko-KR'); }
+
+  // Init
+  renderHome();
+  renderDebug();
+</script>
+</body>
+</html>

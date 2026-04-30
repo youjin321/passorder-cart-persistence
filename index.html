@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>패스오더 — 장바구니 유지 기능 프로토타입</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    background: linear-gradient(135deg, #ffd9b0, #ffa84a);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .container {
+    background: white;
+    border-radius: 24px;
+    padding: 40px;
+    max-width: 560px;
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.15);
+  }
+  h1 { font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+  .ver { font-size: 13px; color: #888; margin-bottom: 24px; }
+  .desc { font-size: 14px; color: #444; line-height: 1.6; margin-bottom: 28px; }
+  .links { display: flex; flex-direction: column; gap: 12px; }
+  a.card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    background: #f8f8fa;
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 18px 20px;
+    transition: all 0.15s;
+  }
+  a.card:hover {
+    background: #fff8f3;
+    border-color: #ff6b00;
+    transform: translateY(-2px);
+  }
+  .card-title { font-size: 16px; font-weight: 700; color: #ff6b00; margin-bottom: 4px; }
+  .card-desc { font-size: 13px; color: #666; }
+  .footer { margin-top: 28px; font-size: 12px; color: #aaa; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🛒 패스오더 — 장바구니 유지 기능</h1>
+  <div class="ver">기획서 v1.1 · 2026-04-30</div>
+  <div class="desc">
+    매장 상세 이탈 후 재진입 시 장바구니가 유지되며, 영업 외 시간에도 메뉴를 미리 담아둘 수 있도록 하는 기능의 프로토타입과 화면설계서입니다.
+  </div>
+  <div class="links">
+    <a class="card" href="prototype.html">
+      <div class="card-title">▶︎ 인터랙티브 프로토타입</div>
+      <div class="card-desc">실제 동작 시연 — 장바구니 영속화 / 충돌 모달 / 영업 외 담기 / 카운트다운 / 알림 동의 / 푸시 시뮬레이션</div>
+    </a>
+    <a class="card" href="screenspec.html">
+      <div class="card-title">📐 화면설계서 (디스크립션)</div>
+      <div class="card-desc">7개 화면 · 12개 디스크립션 · NEW/MOD 변경 마킹 · 화면별 트리거·동작·예외</div>
+    </a>
+  </div>
+  <div class="footer">
+    Notion 기획서 → <a href="https://app.notion.com/p/352df9053603813493a5fee6a34af426" style="color:#aaa;">메인 페이지</a>
+  </div>
+</div>
+</body>
+</html>
